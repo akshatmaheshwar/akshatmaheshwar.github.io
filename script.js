@@ -13,7 +13,10 @@
   } catch (e) {}
   $('#theme-toggle').addEventListener('click', function () {
     var next = root.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+    root.classList.add('theme-switching');
     root.setAttribute('data-theme', next);
+    void root.offsetWidth; // apply the new colours now, with transitions off
+    requestAnimationFrame(function () { requestAnimationFrame(function () { root.classList.remove('theme-switching'); }); });
     try { localStorage.setItem('theme', next); } catch (e) {}
   });
 
@@ -53,13 +56,26 @@
   fitTypedLine();
   window.addEventListener('resize', fitTypedLine);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitTypedLine);
+  var isPreview = document.documentElement.classList.contains('is-preview');
+  function mirrorTyped(t) { // the copy of the site on the intro laptop shows the same words, letter for letter
+    var f = document.querySelector('#desk .screen iframe');
+    if (f && f.getAttribute('src') && f.contentWindow) try { f.contentWindow.postMessage({ deskTyped: t }, '*'); } catch (e) {}
+  }
   if (reduce) {
     typed.textContent = phrases[0];
+  } else if (isPreview) { // this is that copy: it types nothing itself
+    typed.textContent = '';
+    window.addEventListener('message', function (e) {
+      if (e.source !== window.parent || !e.data || typeof e.data.deskTyped !== 'string') return;
+      var t = e.data.deskTyped;
+      if (phrases.some(function (p) { return p.indexOf(t) === 0; })) typed.textContent = t;
+    });
   } else {
     var pi = 0, ci = 0, deleting = false;
     (function tick() {
       var word = phrases[pi];
       typed.textContent = word.slice(0, ci);
+      mirrorTyped(typed.textContent);
       var delay = deleting ? 35 : 75;
       if (!deleting && ci === word.length) { deleting = true; delay = 1600; }
       else if (deleting && ci === 0) { deleting = false; pi = (pi + 1) % phrases.length; delay = 350; }
@@ -652,6 +668,29 @@
     else if (s === 2) disco(release);
     else { dodges = 0; busy = false; toast('You clicked it. Of course you did. Thanks for visiting. 👋', 3600); rainEmoji(['👋', '💙'], 16); setLabel(); dnc.disabled = true; dnc.setAttribute('aria-disabled', 'true'); }
   });
+
+  /* ---------- Images: loading skeletons, and both themes' logos ready ----------
+     Each image shows a shimmer until it has loaded. The logos come in a light
+     and a dark version; the one for the other theme is hidden, and a hidden
+     lazy image never loads, so switching theme used to leave a gap while it
+     downloaded. Once the page has loaded, the hidden versions are fetched
+     and decoded too. */
+  $$('img').forEach(function (img) {
+    if (img.closest('.desk')) return; // the memoji has its own still to fall back on
+    if (img.complete && img.naturalWidth) return;
+    img.classList.add('skel');
+    function done() { img.classList.remove('skel'); }
+    img.addEventListener('load', done);
+    img.addEventListener('error', done);
+  });
+  function warmLogos() {
+    $$('img.ol-l, img.ol-d').forEach(function (img) {
+      img.loading = 'eager';
+      if (img.decode) img.decode().catch(function () {});
+    });
+  }
+  if (document.readyState === 'complete') setTimeout(warmLogos, 300);
+  else addEventListener('load', function () { setTimeout(warmLogos, 300); });
 
   $('#year').textContent = new Date().getFullYear();
 })();

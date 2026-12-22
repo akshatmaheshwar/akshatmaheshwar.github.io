@@ -10,9 +10,48 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&display=swap">
   <link rel="icon" type="image/png" sizes="64x64" href="assets/favicon-64.png">
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
-  <link rel="stylesheet" href="styles.css?v=20261118f">
+  <link rel="stylesheet" href="styles.css?v=20261222l">
+  <script>
+    /* Before first paint: apply the saved theme, and decide whether the desk
+       intro shows. It doesn't for the copy inside the laptop (?preview) or a
+       link to a section (#work etc.). */
+    (function () {
+      var d = document.documentElement;
+      try {
+        var t = localStorage.getItem('theme');
+        if (t) d.setAttribute('data-theme', t);
+        else if (matchMedia('(prefers-color-scheme: light)').matches) d.setAttribute('data-theme', 'light');
+      } catch (e) {}
+      if (/[?&]preview\b/.test(location.search)) d.classList.add('is-preview');
+      else if (!location.hash || location.hash === '#top') d.classList.add('desk-on');
+    })();
+  </script>
 </head>
 <body>
+  <!-- Desk intro (desk.js): me, standing, holding a laptop that shows this site. Click the laptop to go in; the logo brings you back. -->
+  <div class="desk" id="desk" role="dialog" aria-modal="true" aria-labelledby="desk-title">
+    <div class="desk-inner">
+      <div class="desk-stage" id="desk-stage">
+        <div class="fig" id="me">
+          <img src="assets/memoji/still.webp" width="384" height="1192" alt="">
+          <canvas class="eyes" width="480" height="160" aria-hidden="true"></canvas>
+          <button class="laptop" id="laptop" type="button" aria-label="Open my portfolio">
+            <span class="screen">
+              <iframe data-src="index.html?preview" title="Preview of the portfolio" tabindex="-1" aria-hidden="true"></iframe>
+              <span class="screen-cta">Open ↗</span>
+            </span>
+          </button>
+        </div>
+      </div>
+      <div class="desk-copy">
+        <div class="desk-text">
+          <h2 class="desk-title" id="desk-title">Hi, I'm Akshat. <span class="grad">Want to see my laptop?</span></h2>
+          <p class="desk-sub">My portfolio is on the screen. Step inside to look around.</p>
+        </div>
+        <p class="desk-tip"><span class="tip-mouse">Click the laptop or press <kbd>Enter</kbd></span><span class="tip-touch">Tap the laptop to open it</span></p>
+      </div>
+    </div>
+  </div>
   <div class="progress" id="page-progress" aria-hidden="true"></div>
   <div class="aurora" aria-hidden="true"><span></span><span></span><span></span></div>
   <div class="grain" aria-hidden="true"></div>
@@ -189,7 +228,7 @@
         <!-- 6 -->
         <article class="card" data-tilt>
           <div class="card-top"><span class="badge live">Freelance · Live site</span><span class="num">06</span></div>
-          <div class="title-row"><span class="org-logo sm"><img src="assets/logos/aak.png" alt="AAK Decor logo" loading="lazy"></span><h3>AAK Decor website</h3></div>
+          <div class="title-row"><span class="org-logo sm"><img src="assets/logos/aak.png" width="252" height="244" alt="AAK Decor logo" loading="lazy"></span><h3>AAK Decor website</h3></div>
           <p class="blurb">A website for a Dubai company that fabricates and installs GRC, GRP and GRG products. I designed and built it on WordPress as a freelance project.</p>
           <div class="browser" aria-label="Browser window showing aakdecor.com">
             <div class="browser-bar"><i></i><i></i><i></i><span>aakdecor.com</span></div>
@@ -298,31 +337,36 @@
         <h2 id="exp-title" class="reveal">Where I've worked and studied</h2>
         <ol class="timeline">
           <li class="reveal">
-            <span class="org-logo wide"><img class="ol-l" src="assets/logos/da.png" alt="Data Annotation Tech logo" loading="lazy"><img class="ol-d" src="assets/logos/da-dark.png" alt="" loading="lazy"></span>
-            <time>May 2026 to now</time>
+            <span class="org-logo"><img class="ol-l" src="assets/logos/mtc.png" width="279" height="140" alt="MTC FutureReady logo" loading="lazy"><img class="ol-d" src="assets/logos/mtc-dark.png" width="278" height="140" alt="" loading="lazy"></span>
+            <time>Dec 2026 to now</time>
+            <h3>AI Engineer <span>MTC FutureReady</span></h3>
+          </li>
+          <li class="reveal">
+            <span class="org-logo wide"><img class="ol-l" src="assets/logos/da.png" width="312" height="90" alt="Data Annotation Tech logo" loading="lazy"><img class="ol-d" src="assets/logos/da-dark.png" width="312" height="90" alt="" loading="lazy"></span>
+            <time>May to Nov 2026</time>
             <h3>Software Engineer - AI Trainer <span>DataAnnotation, freelance</span></h3>
             <p>Evaluate AI-generated answers on coding and reasoning tasks against detailed rubrics, write coding prompts that stress-test frontier models, and write test cases that expose edge-case failures in open-source Python codebases.</p>
           </li>
           <li class="reveal">
-            <span class="org-logo tall"><img class="ol-l" src="assets/logos/uq.png" alt="The University of Queensland logo" loading="lazy"><img class="ol-d" src="assets/logos/uq-dark.png" alt="" loading="lazy"></span>
+            <span class="org-logo tall"><img class="ol-l" src="assets/logos/uq.png" width="272" height="215" alt="The University of Queensland logo" loading="lazy"><img class="ol-d" src="assets/logos/uq-dark.png" width="272" height="215" alt="" loading="lazy"></span>
             <time>2024 to 2025</time>
             <h3>Master of Information Technology <span>The University of Queensland</span></h3>
             <p>GPA 6 out of 7. Machine learning, artificial intelligence, cloud computing and advanced software engineering.</p>
           </li>
           <li class="reveal">
-            <span class="org-logo"><img class="ol-l" src="assets/logos/zoho.png" alt="Zoho logo" loading="lazy"><img class="ol-d" src="assets/logos/zoho-dark.png" alt="" loading="lazy"></span>
+            <span class="org-logo"><img class="ol-l" src="assets/logos/zoho.png" width="244" height="112" alt="Zoho logo" loading="lazy"><img class="ol-d" src="assets/logos/zoho-dark.png" width="244" height="112" alt="" loading="lazy"></span>
             <time>Oct 2023</time>
             <h3>Software Engineer trainee <span>Zoho Corporation, Site24x7</span></h3>
             <p>Learned Java, Cassandra and the Quartz scheduler quickly enough to deliver a working Hacker News clone with scheduled background jobs inside the programme. Received a full-time offer and declined it to study at UQ.</p>
           </li>
           <li class="reveal">
-            <span class="org-logo"><img class="ol-l" src="assets/logos/zoho.png" alt="Zoho logo" loading="lazy"><img class="ol-d" src="assets/logos/zoho-dark.png" alt="" loading="lazy"></span>
+            <span class="org-logo"><img class="ol-l" src="assets/logos/zoho.png" width="244" height="112" alt="Zoho logo" loading="lazy"><img class="ol-d" src="assets/logos/zoho-dark.png" width="244" height="112" alt="" loading="lazy"></span>
             <time>Jan to Apr 2023</time>
             <h3>Android Developer intern <span>Zoho Corporation, Zoho Books</span></h3>
             <p>Built an Android app in Kotlin, cut local query time by 10 to 15% by optimising SQLite queries, and raised a barcode scan success rate from about 90% to over 95% after tracing the root cause. Integrated Twilio SMS notifications and answered more than 50 developer support tickets.</p>
           </li>
           <li class="reveal">
-            <span class="org-logo portrait"><img src="assets/logos/ptu.png" alt="Puducherry Technological University logo" loading="lazy"></span>
+            <span class="org-logo portrait"><img src="assets/logos/ptu.png" width="182" height="232" alt="Puducherry Technological University logo" loading="lazy"></span>
             <time>2019 to 2023</time>
             <h3>B.Tech, Electronics and Communication <span>Puducherry Technological University</span></h3>
             <p>CGPA 8.58 out of 10.</p>
@@ -384,6 +428,7 @@
 
   <footer class="footer"><div class="container"><span>© <span id="year"></span> Akshat Saravanan</span><a href="#top">Back to top ↑</a><button type="button" class="dnc" id="dnc">Do not click</button></div></footer>
 
-  <script src="script.js?v=20261118f"></script>
+  <script src="desk.js?v=20261222l" onerror="document.documentElement.classList.remove('desk-on');var d=document.getElementById('desk');d&&d.remove()"></script>
+  <script src="script.js?v=20261222l"></script>
 </body>
 </html>

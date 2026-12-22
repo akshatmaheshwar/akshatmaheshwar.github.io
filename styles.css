@@ -146,7 +146,7 @@ h2 { font-size: clamp(2rem, 5vw, 3.4rem); font-weight: 700; }
 .rail.dragging * { user-select: none; pointer-events: none; }
 .rail-pad { flex: 0 0 max(var(--pad), calc((100vw - 1180px) / 2 + var(--pad))); }
 
-.card { flex: 0 0 min(440px, 86vw); scroll-snap-align: center; display: flex; flex-direction: column; gap: 18px; padding: 28px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--border); backdrop-filter: blur(18px) saturate(130%); -webkit-backdrop-filter: blur(18px) saturate(130%); position: relative; overflow: hidden; transform-style: preserve-3d; transition: transform 0.25s ease-out, border-color 0.3s, box-shadow 0.3s, opacity 0.4s; box-shadow: var(--shadow); opacity: 0.55; }
+.card { flex: 0 0 min(440px, 86vw); scroll-snap-align: center; display: flex; flex-direction: column; gap: 18px; padding: 28px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--border); backdrop-filter: blur(18px) saturate(130%); -webkit-backdrop-filter: blur(18px) saturate(130%); position: relative; overflow: hidden; transition: transform 0.25s ease-out, border-color 0.3s, box-shadow 0.3s, opacity 0.4s; box-shadow: var(--shadow); opacity: 0.55; }
 .card.active { opacity: 1; border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
 .card::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(420px circle at var(--mx, 50%) var(--my, 0%), var(--glow), transparent 60%); opacity: 0; transition: opacity 0.3s; }
 .card:hover::before { opacity: 1; }
@@ -439,10 +439,12 @@ html.disco.shake main, html.disco.shake footer { animation: disco 0.9s linear in
 
 /* ---------- Organisation logos (transparent, no tile) ---------- */
 .org-logo { display: grid; place-items: center; flex: none; }
-.org-logo img { display: block; height: 52px; width: auto; max-width: 150px; object-fit: contain; }
-.org-logo.tall img { height: 82px; }
-.org-logo.wide img { height: auto; width: 150px; max-width: none; }
-.org-logo.portrait img { height: 108px; }
+/* Sized so each logo looks about as big as the others: by area, a little smaller for
+   very wide wordmarks (DA) and very dense seals (PTU), which read as bigger. */
+.org-logo img { display: block; height: 56px; width: auto; max-width: 150px; object-fit: contain; }
+.org-logo.tall img { height: 78px; }
+.org-logo.wide img { height: 42px; width: auto; max-width: none; }
+.org-logo.portrait img { height: 92px; }
 /* light and dark artwork: dark theme is the default, light theme sets data-theme="light" */
 .ol-d { display: block; }
 .ol-l { display: none !important; }
@@ -456,10 +458,10 @@ html.disco.shake main, html.disco.shake footer { animation: disco 0.9s linear in
 @media (max-width: 720px) {
   .timeline li { display: block; }
   .timeline .org-logo { justify-self: start; place-items: start; margin-bottom: 12px; }
-  .timeline .org-logo img { height: 40px; max-width: 120px; }
-  .timeline .org-logo.tall img { height: 60px; }
-  .timeline .org-logo.wide img { width: 118px; height: auto; }
-  .timeline .org-logo.portrait img { height: 76px; }
+  .timeline .org-logo img { height: 44px; max-width: 120px; }
+  .timeline .org-logo.tall img { height: 62px; }
+  .timeline .org-logo.wide img { height: 33px; width: auto; }
+  .timeline .org-logo.portrait img { height: 74px; }
 }
 
 .footer .dnc:disabled, .footer .dnc:disabled:hover, .footer .dnc:disabled:focus-visible { color: inherit; cursor: default; opacity: 0.55; pointer-events: none; transition: none; outline: none; }
@@ -491,3 +493,87 @@ input, textarea, [contenteditable="true"], #email-text { cursor: text; }
 /* A card that isn't centred: click to bring it into view. */
 .rail .card:not(.active) { cursor: pointer; }
 .rail.dragging .card { cursor: grabbing; }
+
+/* ---------- Desk intro: me, standing, holding a laptop that shows this site ----------
+   Shown only while <html> has .desk-on (set by the inline script in <head>),
+   so deep links, the copy inside the laptop and a failed desk.js skip it.
+   The figure is a 384x1192 cut-out; the laptop, eyes and screen are placed
+   on it in percentages of that picture. */
+.desk { display: none; }
+html.desk-on, html.desk-on body { overflow: hidden; }
+html.desk-on .desk { position: fixed; inset: 0; z-index: 300; display: grid; place-items: center; overflow: hidden; padding: 16px; background: radial-gradient(900px 640px at 62% 45%, var(--bg-2), transparent 72%), var(--bg); transition: opacity 0.36s ease; }
+.desk.fade { opacity: 0; pointer-events: none; }
+.desk.instant, .desk.instant * { transition: none !important; }
+
+/* The figure stands in the middle; the words sit over his legs, on a soft
+   glow of the page colour so they stay readable on his dark clothes. */
+.desk-inner { position: relative; width: 100%; height: 100%; display: grid; place-items: center; }
+.desk-copy { position: absolute; left: 50%; bottom: max(24px, 6svh); z-index: 2; width: min(92vw, 44rem); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; pointer-events: none; }
+.desk-copy::before { content: ""; position: absolute; inset: -40px -70px; z-index: -1; background: radial-gradient(closest-side, color-mix(in srgb, var(--bg) 82%, transparent) 55%, transparent); transition: opacity 0.3s; }
+.desk.opening .desk-copy::before, .desk.zooming .desk-copy::before { opacity: 0; }
+.desk-text { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.desk-title { font-size: clamp(1.6rem, 3.4vw, 2.8rem); font-weight: 700; }
+.desk-title .grad { display: block; }
+.desk-sub { color: var(--muted); font-size: clamp(1rem, 1.6vw, 1.15rem); max-width: 40ch; }
+.desk-tip { font-family: var(--font-mono); font-size: 0.8rem; color: var(--muted); display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; justify-content: center; }
+.desk-tip kbd { font: inherit; padding: 1px 7px; border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 6px; background: var(--surface); color: var(--fg); }
+.desk-text, .desk-tip { transition: opacity 0.3s; }
+.desk.opening .desk-text, .desk.opening .desk-tip, .desk.zooming .desk-text, .desk.zooming .desk-tip { opacity: 0; }
+.tip-touch { display: none; }
+@media (hover: none) { .tip-mouse { display: none; } .tip-touch { display: inline; } }
+
+.desk-stage { --h: min(calc(100svh - 48px), 1040px); position: relative; z-index: 1; height: var(--h); width: calc(var(--h) * 0.32215); transform-origin: 0 0; }
+/* a soft shadow under the feet */
+.desk-stage::before { content: ""; position: absolute; left: -12%; right: -12%; bottom: -1.2%; height: 3.5%; border-radius: 50%; background: radial-gradient(closest-side, rgba(0, 0, 0, 0.5), transparent); transition: opacity 0.3s; }
+:root[data-theme="light"] .desk-stage::before { background: radial-gradient(closest-side, rgba(20, 30, 60, 0.28), transparent); }
+.fig { position: absolute; inset: 0; }
+.fig > img { position: absolute; inset: 0; width: 100%; height: 100%; transition: opacity 0.35s; }
+.fig .eyes { position: absolute; left: 33.854%; top: 10.570%; width: 31.25%; height: 3.356%; pointer-events: none; transition: opacity 0.35s; }
+.desk.opening .fig > img, .desk.opening .fig .eyes, .desk.opening .desk-stage::before { opacity: 0; }
+
+/* The laptop in the picture: a clickable area over it, with the live site on its display. */
+.laptop { position: absolute; left: 17.19%; top: 31.38%; width: 65.36%; height: 14.43%; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; border-radius: 6px; -webkit-tap-highlight-color: transparent; }
+.laptop:focus-visible { outline-offset: 6px; }
+.screen { position: absolute; left: 1.39%; top: 2.91%; width: 97.01%; height: 91.86%; overflow: hidden; border-radius: 4px 4px 1px 1px; background: var(--bg); }
+.screen iframe { position: absolute; top: 0; left: 0; border: 0; transform-origin: 0 0; pointer-events: none; background: var(--bg); }
+.screen::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(125deg, rgba(255, 255, 255, 0.12), transparent 40%); }
+/* a slow glow around the screen, so the laptop reads as the thing to click */
+.screen::before { content: ""; position: absolute; inset: 0; z-index: 2; border-radius: inherit; pointer-events: none; animation: screenpulse 2.6s ease-out infinite; }
+@keyframes screenpulse { 0% { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 80%, transparent), 0 0 0 0 color-mix(in srgb, var(--accent) 50%, transparent); } 100% { box-shadow: inset 0 0 0 1px transparent, 0 0 0 10px transparent; } }
+.laptop { overflow: visible; }
+.screen-cta { position: absolute; left: 50%; bottom: 9%; z-index: 1; transform: translate(-50%, 4px); padding: 3px 10px; border-radius: 999px; font-family: var(--font-mono); font-size: 0.68rem; white-space: nowrap; color: #fff; background: linear-gradient(100deg, var(--accent), var(--accent-2)); box-shadow: 0 8px 22px -8px var(--accent); opacity: 0; transition: opacity 0.25s, transform 0.25s; pointer-events: none; }
+.laptop:hover .screen-cta, .laptop:focus-visible .screen-cta { opacity: 1; transform: translate(-50%, 0); }
+@media (hover: none) { .screen-cta { opacity: 1; transform: translate(-50%, 0); } }
+.desk.opening .screen-cta, .desk.zooming .screen-cta, .desk.opening .screen::after { opacity: 0; }
+.desk.opening .screen::before, .desk.zooming .screen::before { animation: none; }
+
+/* Phones and narrow windows: stacked, the figure in the middle. */
+@media (max-width: 760px), (max-aspect-ratio: 4/5) {
+  .desk-title { font-size: clamp(1.35rem, 6vw, 2rem); }
+  .desk-sub { display: none; }
+  .desk-copy { gap: 10px; }
+  .desk-stage { --h: min(calc(100svh - 40px), 170vw); }
+}
+
+/* The copy of the site shown inside the laptop: no scrollbar, no cursor glow. */
+html.is-preview { scrollbar-width: none; }
+html.is-preview::-webkit-scrollbar { display: none; }
+html.is-preview .cursor-glow { display: none; }
+html.is-preview .hero { min-height: var(--desk-vh, 100svh); }
+html.is-preview .reveal { transition: none; }
+html.is-preview body::after { content: ""; display: block; height: var(--desk-extra, 0px); }
+
+@media (prefers-reduced-motion: reduce) {
+  .screen::before { animation: none; }
+}
+
+/* Loading skeleton: a soft shimmer in the image's own box until it arrives
+   (script.js adds .skel; width and height in the HTML give the box its shape). */
+img.skel { color: transparent; border-radius: 10px; background: linear-gradient(100deg, color-mix(in srgb, var(--fg) 6%, transparent) 30%, color-mix(in srgb, var(--fg) 13%, transparent) 50%, color-mix(in srgb, var(--fg) 6%, transparent) 70%); background-size: 300% 100%; animation: skel 1.3s ease-in-out infinite; }
+@keyframes skel { from { background-position: 100% 0; } to { background-position: 0 0; } }
+@media (prefers-reduced-motion: reduce) { img.skel { animation: none; } }
+
+/* Switching theme: everything changes in the same frame. Without this, backgrounds
+   flip at once while borders, shadows and buttons fade, and the blurred glass cards
+   in the projects rail redraw over a half-switched page. */
+html.theme-switching *, html.theme-switching *::before, html.theme-switching *::after { transition: none !important; }
