@@ -56,7 +56,7 @@
      window's own width when that is a desktop width, so that once the screen
      has zoomed up to fill the window it lines up with the real page. */
   var frameW = 0, frameReady = false;
-  frame.addEventListener('load', function () { frameReady = true; syncTheme(shown && full ? scrollY : undefined); });
+  frame.addEventListener('load', function () { frameReady = true; syncTheme(shown ? scrollY : undefined); });
   function loadFrame() { if (!frame.getAttribute('src')) frame.src = frame.getAttribute('data-src'); }
   var sbw = -1;
   function scrollbarWidth() { // the real page has a scrollbar; the copy on the screen hides its own
@@ -67,23 +67,43 @@
     }
     return sbw;
   }
-  var full = false; // whether the copy is laid out at exactly the size the real page will have
+  var view = screen.querySelector('.screen-view');
   function sizeFrame() {
-    var w = screen.clientWidth;
+    var w = screen.clientWidth, h = screen.clientHeight;
     if (!w) return;
-    full = innerWidth >= 900;
-    frameW = full ? innerWidth - scrollbarWidth() : 1280;
+    // The copy is the window's own width (less the page's scrollbar) and at
+    // least its height, so it lays out exactly as the real page does: the hero,
+    // centred in the window's height, sits where it will, and nothing jumps
+    // when the zoom hands over. On a wide window it is a little taller than the
+    // window to fill the laptop's screen. On a tall one (a phone) it is taller
+    // than the screen, and the screen shows a band of it: the middle on a
+    // phone, where the hero's headline is, the top elsewhere.
+    frameW = innerWidth - scrollbarWidth();
+    var frameH = Math.max(innerHeight, Math.ceil(frameW * h / w)), k = w / frameW;
     frame.style.width = frameW + 'px';
-    // The copy fills the laptop's screen. On a big screen it is the window's own
-    // width, and it is told the window's height so the hero, which is centred in
-    // that height, sits where it will on the real page: nothing jumps when the
-    // zoom hands over, and the rest of the screen shows what comes after it.
-    frame.style.height = Math.max(full ? innerHeight : 0, Math.ceil(frameW * screen.clientHeight / w)) + 'px';
-    frame.style.transform = 'scale(' + (w / frameW) + ')';
+    frame.style.height = frameH + 'px';
+    frame.style.transform = 'scale(' + k + ')';
+    var vh = frameH * k, extra = Math.max(0, vh - h), above = 0;
+    if (extra > 0 && innerWidth < 900) { // a phone: the band starts just above the headline, if it's in view
+      var h1 = document.querySelector('.hero h1'), t = h1 ? h1.getBoundingClientRect().top : -1;
+      above = t >= 0 && t < innerHeight ? Math.min(extra, Math.max(0, (t - 20) * k)) : extra / 2;
+    }
+    view.style.setProperty('--view-top', -above + 'px');
+    view.style.setProperty('--view-h', vh + 'px');
+    view.style.setProperty('--view-clip', 'inset(' + above + 'px 0px ' + (extra - above) + 'px 0px round 4px 4px 1px 1px)');
     syncTheme();
   }
+  var svhProbe = null;
+  function svh() { // the height the hero is laid out in (100svh: a phone's height with its address bar showing)
+    if (!svhProbe) {
+      svhProbe = document.createElement('div');
+      svhProbe.style.cssText = 'position:fixed;top:0;left:-10px;width:1px;height:100vh;height:100svh;visibility:hidden;pointer-events:none';
+      document.body.appendChild(svhProbe);
+    }
+    return svhProbe.getBoundingClientRect().height || innerHeight;
+  }
   function syncTheme(scroll) { // the visitor may have switched theme on the real page since
-    var typed = document.getElementById('typed'), m = { deskTheme: root.getAttribute('data-theme') || '', deskVh: full ? innerHeight : 0, deskExtra: full ? Math.max(0, parseFloat(frame.style.height) - innerHeight) || 0 : 0 };
+    var typed = document.getElementById('typed'), m = { deskTheme: root.getAttribute('data-theme') || '', deskVh: svh(), deskExtra: Math.max(0, parseFloat(frame.style.height) - innerHeight) || 0 };
     if (typed) m.deskTyped = typed.textContent;
     if (typeof scroll === 'number') m.deskScroll = scroll;
     try { if (frame.contentWindow) frame.contentWindow.postMessage(m, '*'); } catch (e) {}
@@ -205,19 +225,23 @@
   function startLoop() { if (!looping) { looping = true; requestAnimationFrame(loop); } }
 
   /* ---------- Zooming between the desk and the page ---------- */
-  // The stage transform (origin top-left) that makes the screen fill the
-  // window's width, top-aligned when the copy inside was laid out at this width.
+  // The stage transform (origin top-left) that puts the copy of the site exactly
+  // over the real page: its top-left corner at the window's, at its own size.
   function zoomed() {
     stage.style.transition = 'none';
     stage.style.transform = '';
     sizeFrame();
-    var st = stage.getBoundingClientRect(), sr = screen.getBoundingClientRect();
-    var fits = full;
-    var s = (fits ? frameW : innerWidth) / sr.width; // the copy lands on the page's own width
-    if (!fits) s = Math.max(s, innerHeight / sr.height);
-    var tx = (fits ? 0 : (innerWidth - sr.width * s) / 2) - st.left - s * (sr.left - st.left);
-    var ty = (fits ? 0 : (innerHeight - sr.height * s) / 2) - st.top - s * (sr.top - st.top);
+    var st = stage.getBoundingClientRect(), vr = view.getBoundingClientRect();
+    var s = frameW / vr.width;
+    var tx = -st.left - s * (vr.left - st.left);
+    var ty = -st.top - s * (vr.top - st.top);
     return 'translate(' + tx + 'px,' + ty + 'px) scale(' + s + ')';
+  }
+  // Open the screen's window out to the whole copy (on), or back to the screen.
+  var VIEW_EASE = 'clip-path 1s cubic-bezier(0.65, 0, 0.25, 1)';
+  function inside(on, animate) {
+    view.style.transition = animate ? VIEW_EASE : 'none';
+    desk.classList.toggle('inside', on);
   }
 
   function hide(fast) {
@@ -231,12 +255,14 @@
       desk.classList.remove('fade', 'opening');
       stage.style.transition = 'none';
       stage.style.transform = '';
+      inside(false, false);
     }
     if (reduce || fast) { desk.classList.add('fade'); setTimeout(done, 380); return; }
     var t = zoomed();
     void stage.offsetWidth;
     stage.style.transition = EASE;
     stage.style.transform = t;
+    inside(true, true);
     setTimeout(function () { desk.classList.add('fade'); }, 880);
     setTimeout(done, 1260);
   }
@@ -247,11 +273,9 @@
     shown = true;
     root.classList.add('desk-on');
     sizeFrame();
-    // On a big screen the copy in the laptop moves to where the page is, so the
-    // zoom out starts from exactly what was on screen. On a phone the copy is
-    // laid out wider than the page, so both go back to the top.
-    if (!full) scrollTo({ top: 0, left: 0, behavior: 'instant' });
-    syncTheme(full ? scrollY : 0);
+    // the copy in the laptop moves to where the page is, so the zoom out
+    // starts from exactly what was on screen
+    syncTheme(scrollY);
     setInert(true);
     startLoop();
     if (reduce || !frameReady) { // just fade in
@@ -264,12 +288,14 @@
     busy = true;
     desk.classList.add('instant', 'fade', 'opening', 'zooming');
     stage.style.transform = zoomed();
+    inside(true, false);
     void desk.offsetWidth;
     desk.classList.remove('instant', 'fade');
     setTimeout(function () {
       desk.classList.remove('opening');
       stage.style.transition = EASE;
       stage.style.transform = '';
+      inside(false, true);
       setTimeout(function () { busy = false; desk.classList.remove('zooming'); }, 1000);
     }, 280);
   }

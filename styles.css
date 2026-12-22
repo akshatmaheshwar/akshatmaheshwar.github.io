@@ -534,7 +534,12 @@ html.desk-on .desk { position: fixed; inset: 0; z-index: 300; display: grid; pla
 /* The laptop in the picture: a clickable area over it, with the live site on its display. */
 .laptop { position: absolute; left: 17.19%; top: 31.38%; width: 65.36%; height: 14.43%; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; border-radius: 6px; -webkit-tap-highlight-color: transparent; }
 .laptop:focus-visible { outline-offset: 6px; }
-.screen { position: absolute; left: 1.39%; top: 2.91%; width: 97.01%; height: 91.86%; overflow: hidden; border-radius: 4px 4px 1px 1px; background: var(--bg); }
+.screen { position: absolute; left: 1.39%; top: 2.91%; width: 97.01%; height: 91.86%; overflow: visible; border-radius: 4px 4px 1px 1px; background: var(--bg); }
+/* The copy of the site is laid out at the window's own size. Where the window is
+   taller than the laptop's screen (a phone), the screen is a window into the middle
+   of it; zooming in opens that window out to the whole page. */
+.screen-view { position: absolute; left: 0; width: 100%; top: var(--view-top, 0px); height: var(--view-h, 100%); overflow: hidden; clip-path: var(--view-clip, inset(0 round 4px 4px 1px 1px)); }
+.desk.inside .screen-view { clip-path: inset(0px 0px 0px 0px round 0px 0px 0px 0px); }
 .screen iframe { position: absolute; top: 0; left: 0; border: 0; transform-origin: 0 0; pointer-events: none; background: var(--bg); }
 .screen::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(125deg, rgba(255, 255, 255, 0.12), transparent 40%); }
 /* a slow glow around the screen, so the laptop reads as the thing to click */
@@ -544,7 +549,7 @@ html.desk-on .desk { position: fixed; inset: 0; z-index: 300; display: grid; pla
 .screen-cta { position: absolute; left: 50%; bottom: 9%; z-index: 1; transform: translate(-50%, 4px); padding: 3px 10px; border-radius: 999px; font-family: var(--font-mono); font-size: 0.68rem; white-space: nowrap; color: #fff; background: linear-gradient(100deg, var(--accent), var(--accent-2)); box-shadow: 0 8px 22px -8px var(--accent); opacity: 0; transition: opacity 0.25s, transform 0.25s; pointer-events: none; }
 .laptop:hover .screen-cta, .laptop:focus-visible .screen-cta { opacity: 1; transform: translate(-50%, 0); }
 @media (hover: none) { .screen-cta { opacity: 1; transform: translate(-50%, 0); } }
-.desk.opening .screen-cta, .desk.zooming .screen-cta, .desk.opening .screen::after { opacity: 0; }
+.desk.opening .screen-cta, .desk.zooming .screen-cta, .desk.opening .screen::after, .desk.zooming .screen::after, .desk.opening .screen::before, .desk.zooming .screen::before { opacity: 0; }
 .desk.opening .screen::before, .desk.zooming .screen::before { animation: none; }
 
 /* Phones and narrow windows: stacked, the figure in the middle. */
