@@ -526,11 +526,23 @@ html.desk-on .desk { position: fixed; inset: 0; z-index: 300; display: grid; pla
 /* a soft shadow under the feet */
 .desk-stage::before { content: ""; position: absolute; left: -12%; right: -12%; bottom: -1.2%; height: 3.5%; border-radius: 50%; background: radial-gradient(closest-side, rgba(0, 0, 0, 0.5), transparent); transition: opacity 0.3s; }
 :root[data-theme="light"] .desk-stage::before { background: radial-gradient(closest-side, rgba(20, 30, 60, 0.28), transparent); }
-.fig { position: absolute; inset: 0; }
+.fig { position: absolute; inset: 0; transform-origin: 50% 99%; }
+/* Standing still, but alive: he breathes, and his weight shifts now and then.
+   Two cycles of different lengths, so it never looks like a loop. Only scale
+   and translate (a turn would have the live site in the screen repainted).
+   Paused while the screen zooms (desk.js carries his pose into the zoom). */
+html.desk-on .desk:not(.opening):not(.zooming) .fig { animation: breathe 4.6s ease-in-out infinite, sway 13s ease-in-out infinite; }
+@keyframes breathe { 0%, 100% { scale: 1 1; } 42% { scale: 1.0025 1.0065; } 55% { scale: 1.0025 1.0065; } }
+@keyframes sway { 0%, 100% { translate: 0 0; } 28% { translate: 2.4px 0.4px; } 50% { translate: 0.4px 0; } 74% { translate: -2px 0.3px; } }
+@media (prefers-reduced-motion: reduce) { html.desk-on .desk .fig { animation: none; } }
 .fig > picture { position: absolute; inset: 0; }
 .fig > picture > img, .fig > img { position: absolute; inset: 0; width: 100%; height: 100%; transition: opacity 0.35s; }
+/* drawn by desk.js (WebGL), bending the figure a little as he moves; it hides the picture once it draws */
+.fig .body { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; transition: opacity 0.35s; }
+.fig.gl > picture > img, .fig.gl > img { visibility: hidden; }
+.fig:not(.gl) .body { visibility: hidden; }
 .fig .eyes { position: absolute; left: 33.854%; top: 10.570%; width: 31.25%; height: 3.356%; pointer-events: none; transition: opacity 0.35s; }
-.desk.opening .fig > img, .desk.opening .fig > picture > img, .desk.opening .fig .eyes, .desk.opening .desk-stage::before { opacity: 0; }
+.desk.opening .fig > img, .desk.opening .fig > picture > img, .desk.opening .fig .eyes, .desk.opening .fig .body, .desk.opening .desk-stage::before { opacity: 0; }
 
 /* The laptop in the picture: a clickable area over it, with the live site on its display. */
 .laptop { position: absolute; left: 17.19%; top: 31.38%; width: 65.36%; height: 14.43%; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; border-radius: 6px; -webkit-tap-highlight-color: transparent; }
@@ -539,8 +551,11 @@ html.desk-on .desk { position: fixed; inset: 0; z-index: 300; display: grid; pla
 /* The copy of the site is laid out at the window's own size. Where the window is
    taller than the laptop's screen (a phone), the screen is a window into the middle
    of it; zooming in opens that window out to the whole page. */
-.screen-view { position: absolute; left: 0; width: 100%; top: var(--view-top, 0px); height: var(--view-h, 100%); overflow: hidden; clip-path: var(--view-clip, inset(0 round 4px 4px 1px 1px)); }
-.desk.inside .screen-view { clip-path: inset(0px 0px 0px 0px round 0px 0px 0px 0px); }
+.screen-view { position: absolute; left: 0; width: 100%; top: var(--view-top, 0px); height: var(--view-h, 100%); overflow: hidden; border-radius: inherit; }
+/* only when it shows a band of a taller copy (a phone): a clip, opened out as it zooms.
+   Not otherwise: an animated clip has the whole zoomed copy repainted every frame. */
+.screen-view.band { border-radius: 0; clip-path: var(--view-clip); }
+.desk.inside .screen-view.band { clip-path: inset(0px 0px 0px 0px round 0px 0px 0px 0px); }
 .screen iframe { position: absolute; top: 0; left: 0; border: 0; transform-origin: 0 0; pointer-events: none; background: var(--bg); }
 .screen::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(125deg, rgba(255, 255, 255, 0.12), transparent 40%); }
 /* a slow glow around the screen, so the laptop reads as the thing to click */

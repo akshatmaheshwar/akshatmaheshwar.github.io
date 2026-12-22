@@ -91,6 +91,7 @@
     }
     view.style.setProperty('--view-top', -above + 'px');
     view.style.setProperty('--view-h', vh + 'px');
+    view.classList.toggle('band', extra > 0.5);
     view.style.setProperty('--view-clip', 'inset(' + above + 'px 0px ' + (extra - above) + 'px 0px round ' + (getComputedStyle(screen).borderRadius || '0px') + ')');
     syncTheme();
   }
@@ -176,10 +177,29 @@
       im.src = f.dir + names[k];
       set[k] = im;
     });
+    texFor(f, set);
+  }
+  // WebGL can't use a picture the page read from disk (opened as a file, not
+  // from a server), only one from a data: URL. So from disk the figure comes
+  // as one, from a small script beside it (made from figure.webp: remake it
+  // when that changes). Visitors on the site never load it.
+  function texFor(f, set) {
+    if (location.protocol !== 'file:') { set.figure.addEventListener('load', function () { set.tex = set.figure; }); return; }
+    var sc = document.createElement('script');
+    sc.src = f.dir + 'figure-data.js';
+    sc.onload = function () {
+      var d = window.MEMOJI_FIGURE && window.MEMOJI_FIGURE[f.name];
+      if (!d) return;
+      var im = new Image();
+      im.onload = function () { set.tex = im; };
+      im.src = d;
+    };
+    document.head.appendChild(sc);
   }
   function onFigChange() { // a tablet turned, or a window resized past the line
     fig = phoneMq.matches ? FIGS.phone : FIGS.laptop;
     parts = null;
+    me.classList.remove('gl'); // the picture shows until the new figure draws
     if (shown) loadParts();
   }
   if (phoneMq.addEventListener) phoneMq.addEventListener('change', onFigChange); else if (phoneMq.addListener) phoneMq.addListener(onFigChange);
@@ -187,8 +207,20 @@
   /* ---------- Where he looks ----------
      At the cursor; when it comes near his face, the other way. On a phone
      he looks at the last tap; with no pointer yet, straight ahead. */
-  var px = 0, py = 0, hasPointer = false;
-  function pointer(e) { px = e.clientX; py = e.clientY; hasPointer = true; }
+  var px = 0, py = 0, hasPointer = false, lastMove = 0;
+  function pointer(e) { px = e.clientX; py = e.clientY; hasPointer = true; lastMove = performance.now(); glance = null; nextGlance = 0; }
+  // Left alone for a bit, he glances elsewhere now and then (sometimes with a blink), then back.
+  var glance = null, nextGlance = 0;
+  function idleGlance(now, fx, fy, r) {
+    if (now - lastMove < 2500) return;
+    if (!nextGlance) nextGlance = now + 1200 + Math.random() * 2500;
+    if (now < nextGlance) return;
+    if (glance) { glance = null; nextGlance = now + 2200 + Math.random() * 4500; return; }
+    var a = Math.random() * Math.PI * 2;
+    glance = [fx + Math.cos(a) * r.width * (1 + Math.random() * 2), fy + Math.sin(a) * r.height * (0.15 + Math.random() * 0.35)];
+    nextGlance = now + 600 + Math.random() * 1400;
+    if (blinkStart < 0 && Math.random() < 0.35) blinkStart = now; // a blink often goes with a glance
+  }
   addEventListener('pointermove', pointer, { passive: true });
   addEventListener('pointerdown', pointer, { passive: true });
 
@@ -218,6 +250,8 @@
       tx = px; ty = py;
       if (Math.hypot(px - fx, py - fy) < Math.max(210, r.height * 0.33)) { tx = 2 * fx - px; ty = 2 * fy - py; } // too close: look away
     }
+    idleGlance(now, fx, fy, r);
+    if (glance) { tx = glance[0]; ty = glance[1]; }
     EYES.forEach(function (e, i) {
       var dx = tx - (r.left + e.centre[0] * k), dy = ty - (r.top + e.centre[1] * k);
       var d = Math.sqrt(dx * dx + dy * dy + 70 * 70);
@@ -252,11 +286,136 @@
     if (b) EYES.forEach(function (e, i) { ctx.drawImage(parts[(b === 1 ? 'half' : 'shut') + i], BLINK_AT[i][0], BLINK_AT[i][1]); });
   }
 
+  /* ---------- Arms and legs ----------
+     The figure is one still, so it moves by bending it: drawn with WebGL as
+     a fine mesh whose points shift a pixel or two. His feet stay planted while
+     his weight shifts (the CSS sway moves the whole figure; the legs take it
+     back by the ankles), his knees give a little, his elbows ease out as he
+     breathes, and on the phone figure his free arm swings from the shoulder.
+     The hands, and the laptop or phone in them, never move: the live site is
+     laid over that screen. In figure px (384x1192). */
+  var LIMBS = {
+    laptop: {
+      waist: 612, hips: 670, ankles: 1075, knee: 885, legsSplit: 190,
+      rigid: [[62, 372, 322, 552], [36, 530, 348, 612]], // the laptop; the hands and cuffs
+      elbows: [[16, 495, 58, -1], [369, 500, 58, 1]] // x, y, reach, outward
+    },
+    phone: {
+      waist: 628, hips: 660, ankles: 1055, knee: 880, legsSplit: 186,
+      rigid: [[84, 322, 310, 628]], // the phone and the hand on it
+      elbows: [[42, 495, 56, -1]],
+      swing: { pivot: [316, 330], x0: 283, x1: 296, y0: 400, y1: 640 } // the arm hanging free
+    }
+  };
+  var GRID = 8, gl = null, glBody = null, glFig = null;
+  function ss(a, b, v) { var t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); }
+  function meshFor(f) { // the mesh and, per point, how much each movement moves it
+    var L = LIMBS[f.name], cols = FIG_W / GRID + 1, rows = Math.ceil(FIG_H / GRID) + 1, n = cols * rows;
+    var m = { n: n, base: new Float32Array(n * 2), pos: new Float32Array(n * 2), uv: new Float32Array(n * 2),
+      F: new Float32Array(n), H: new Float32Array(n), KL: new Float32Array(n), KR: new Float32Array(n), E: L.elbows.map(function () { return new Float32Array(n); }), AX: new Float32Array(n), AY: new Float32Array(n) };
+    for (var r = 0; r < rows; r++) for (var c = 0; c < cols; c++) {
+      var i = r * cols + c, x = Math.min(c * GRID, FIG_W), y = Math.min(r * GRID, FIG_H);
+      m.base[2 * i] = x; m.base[2 * i + 1] = y; m.uv[2 * i] = x / FIG_W; m.uv[2 * i + 1] = y / FIG_H;
+      var still = 1; // 0 on what must not move, easing to 1 within 14px of it
+      L.rigid.forEach(function (q) { var dx = Math.max(q[0] - x, 0, x - q[2]), dy = Math.max(q[1] - y, 0, y - q[3]); still = Math.min(still, ss(0, 14, Math.sqrt(dx * dx + dy * dy))); });
+      m.F[i] = ss(L.hips, L.ankles, y);
+      m.H[i] = ss(L.waist, L.waist + 80, y) * (1 - ss(L.waist + 80, L.ankles, y)); // the hips, carrying the legs down to the planted feet
+      var knee = Math.exp(-Math.pow((y - L.knee) / 120, 2)), right = ss(L.legsSplit - 8, L.legsSplit + 8, x);
+      m.KL[i] = knee * (1 - right); m.KR[i] = knee * right;
+      L.elbows.forEach(function (e, j) { m.E[j][i] = (1 - ss(0, e[2], Math.hypot(x - e[0], y - e[1]))) * still; });
+      if (L.swing) {
+        var S = L.swing, w = ss(S.x0, S.x1, x) * ss(S.y0, S.y1, y) * still;
+        m.AX[i] = (y - S.pivot[1]) * w; m.AY[i] = -(x - S.pivot[0]) * w;
+      }
+    }
+    var idx = [];
+    for (r = 0; r < rows - 1; r++) for (c = 0; c < cols - 1; c++) { var a = r * cols + c; idx.push(a, a + 1, a + cols, a + 1, a + cols + 1, a + cols); }
+    m.idx = new Uint16Array(idx);
+    return m;
+  }
+  function glInit() {
+    if (gl || gl === false) return !!gl;
+    glBody = document.createElement('canvas');
+    glBody.className = 'body'; glBody.setAttribute('aria-hidden', 'true');
+    gl = glBody.getContext('webgl', { premultipliedAlpha: true, alpha: true, antialias: false }) || false;
+    if (!gl) { glBody = null; return false; }
+    function sh(type, src) { var o = gl.createShader(type); gl.shaderSource(o, src); gl.compileShader(o); return o; }
+    var pr = gl.createProgram();
+    gl.attachShader(pr, sh(gl.VERTEX_SHADER, 'attribute vec2 p;attribute vec2 u;varying vec2 v;void main(){v=u;gl_Position=vec4(p.x/' + FIG_W + '.0*2.0-1.0,1.0-p.y/' + FIG_H + '.0*2.0,0.0,1.0);}'));
+    gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, 'precision mediump float;uniform sampler2D t;varying vec2 v;void main(){gl_FragColor=texture2D(t,v);}'));
+    gl.linkProgram(pr);
+    if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) { gl = false; glBody = null; return false; }
+    gl.useProgram(pr);
+    gl.posBuf = gl.createBuffer(); gl.uvBuf = gl.createBuffer(); gl.idxBuf = gl.createBuffer();
+    gl.aP = gl.getAttribLocation(pr, 'p'); gl.aU = gl.getAttribLocation(pr, 'u');
+    gl.tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, gl.tex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+    glBody.addEventListener('webglcontextlost', function (e) { e.preventDefault(); glOff(); });
+    me.insertBefore(glBody, canvas); // under the eyes
+    return true;
+  }
+  function glOff() { me.classList.remove('gl'); if (glBody) glBody.remove(); gl = false; glBody = null; }
+  function useFig(f) { // the figure's picture and mesh, on the GPU
+    if (!f.mesh) f.mesh = meshFor(f);
+    var m = f.mesh;
+    gl.bindTexture(gl.TEXTURE_2D, gl.tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, parts.tex);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.uvBuf); gl.bufferData(gl.ARRAY_BUFFER, m.uv, gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(gl.aU); gl.vertexAttribPointer(gl.aU, 2, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.posBuf); gl.bufferData(gl.ARRAY_BUFFER, m.pos, gl.DYNAMIC_DRAW);
+    gl.enableVertexAttribArray(gl.aP); gl.vertexAttribPointer(gl.aP, 2, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.idxBuf); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, m.idx, gl.STATIC_DRAW);
+    glFig = f;
+  }
+  var amp = 1, ampAt = 0, restDrawn = false;
+  function drawBody(now) {
+    if (!glInit()) return;
+    // Zooming: he stands still (the zoom is smoother with nothing redrawn), and
+    // after it the movement eases back in instead of jumping.
+    var still = desk.classList.contains('opening') || desk.classList.contains('zooming');
+    if (still) { if (restDrawn && glFig === fig) return; amp = 0; ampAt = now; }
+    else amp = Math.min(1, (now - ampAt) / 1500);
+    restDrawn = still;
+    if (glFig !== fig) useFig(fig);
+    var cw = Math.round(me.clientWidth * Math.min(devicePixelRatio || 1, 2)), ch = Math.round(cw * FIG_H / FIG_W);
+    if (glBody.width !== cw || glBody.height !== ch) { glBody.width = cw; glBody.height = ch; gl.viewport(0, 0, cw, ch); }
+    var m = fig.mesh, t = now / 1000, P = Math.PI * 2, k = me.clientWidth / FIG_W || 1, a = amp * amp * (3 - 2 * amp);
+    // where the CSS has his body now: the sway (feet take it back) and the breath
+    var cs = getComputedStyle(me), tr = (cs.translate || '').split(/\s+/).map(parseFloat), sc = (cs.scale || '').split(/\s+/).map(parseFloat);
+    var swx = (tr[0] || 0) / k, swy = (tr[1] || 0) / k;
+    var breath = sc.length > 1 && isFinite(sc[1]) ? Math.min(1, Math.max(0, (sc[1] - 1) / 0.0065)) : 0;
+    if (still) swx = swy = breath = 0;
+    // his weight goes from foot to foot: the hips shift, the knee on the other side gives
+    var hip = a * 5 * Math.sin(P * t / 9);
+    var kl = a * (2.4 * Math.sin(P * t / 9 + 0.9) + 0.6 * Math.sin(P * t / 3.7)), kr = a * (1.8 * Math.sin(P * t / 9 + 0.9) + 0.6 * Math.sin(P * t / 4.3 + 1));
+    var el = LIMBS[fig.name].elbows.map(function (e, j) { var o = breath * 2.6 + a * 1.3 * Math.sin(P * t / 7.7 + j * 1.9); return [e[3] * o, -breath * 1.4]; });
+    var th = a * (0.011 * Math.sin(P * t / 5.4) + 0.003 * Math.sin(P * t / 2.3)); // the free arm, a slow uneven swing
+    var b = m.base, p = m.pos, E = m.E;
+    for (var i = 0; i < m.n; i++) {
+      var dx = -swx * m.F[i] + hip * m.H[i] + kl * m.KL[i] + kr * m.KR[i] + th * m.AX[i], dy = -swy * m.F[i] + th * m.AY[i];
+      for (var j = 0; j < E.length; j++) { dx += el[j][0] * E[j][i]; dy += el[j][1] * E[j][i]; }
+      p[2 * i] = b[2 * i] + dx; p[2 * i + 1] = b[2 * i + 1] + dy;
+    }
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.posBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, p);
+    gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.drawElements(gl.TRIANGLES, m.idx.length, gl.UNSIGNED_SHORT, 0);
+    if (!me.classList.contains('gl')) me.classList.add('gl'); // drawn: it takes over from the picture
+  }
+
   var looping = false;
   function loop(now) {
     if (!shown) { looping = false; return; }
     requestAnimationFrame(loop);
-    if (parts && parts.ready) draw(now);
+    if (parts && parts.ready) {
+      // the arms and legs are extra: if they can't be drawn, the picture stays, and the eyes go on
+      if (gl !== false && parts.tex) { try { drawBody(now); } catch (e) { glOff(); } }
+      draw(now);
+    }
   }
   function startLoop() { if (!looping) { looping = true; requestAnimationFrame(loop); } }
 
@@ -280,9 +439,26 @@
     desk.classList.toggle('inside', on);
   }
 
+  // He stops breathing to zoom. So nothing jumps, the pose he was in moves
+  // onto the stage (the same picture), and the zoom starts from it: one
+  // transform, from his pose to the zoomed screen, as cheap as a plain zoom.
+  // The zoom itself is measured with him standing still, where he ends up.
+  function settle(sc, tr) {
+    var t = zoomed(); // .opening is on, so the breathing has stopped
+    var s2 = (sc && sc !== 'none' ? sc : '1').split(/\s+/).map(parseFloat);
+    var t2 = (tr && tr !== 'none' ? tr : '0').split(/\s+/).map(parseFloat);
+    var sx = s2[0] || 1, sy = s2[1] || sx, dx = t2[0] || 0, dy = t2[1] || 0;
+    if (sx === 1 && sy === 1 && !dx && !dy) return t;
+    var ox = stage.offsetWidth * 0.5, oy = stage.offsetHeight * 0.99; // .fig's transform-origin
+    // translate, then scale about the origin: as the individual properties compose
+    stage.style.transform = 'matrix(' + sx + ',0,0,' + sy + ',' + (dx + ox * (1 - sx)) + ',' + (dy + oy * (1 - sy)) + ')';
+    return t;
+  }
+
   function hide(fast) {
     if (!shown || busy) return;
     busy = true;
+    var cs = getComputedStyle(me), sc = cs.scale, tr = cs.translate; // his pose, before the breathing stops
     desk.classList.add('opening');
     function done() {
       shown = false; busy = false;
@@ -294,7 +470,7 @@
       inside(false, false);
     }
     if (reduce || fast) { desk.classList.add('fade'); setTimeout(done, 380); return; }
-    var t = zoomed();
+    var t = settle(sc, tr);
     void stage.offsetWidth;
     stage.style.transition = EASE;
     stage.style.transform = t;
