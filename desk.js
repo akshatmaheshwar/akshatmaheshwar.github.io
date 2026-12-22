@@ -1,4 +1,4 @@
-/* Desk intro: my memoji stands holding a laptop, his eyes following the
+/* Desk intro: my memoji stands holding a laptop (a phone, on a phone), his eyes following the
    cursor (and looking away when it comes close); clicking the laptop zooms its screen up to fill the window and the
    real site takes over. The logo in the nav brings the desk
    back (zooming out of the screen). The inline script in <head> decides
@@ -84,13 +84,14 @@
     frame.style.height = frameH + 'px';
     frame.style.transform = 'scale(' + k + ')';
     var vh = frameH * k, extra = Math.max(0, vh - h), above = 0;
-    if (extra > 0 && innerWidth < 900) { // a phone: the band starts just above the headline, if it's in view
+    if (extra > 0 && fig.name === 'phone') above = extra / 2; // the phone's screen is nearly the window's shape: centre it
+    else if (extra > 0 && innerWidth < 900) { // a narrow laptop view: the band starts just above the headline, if it's in view
       var h1 = document.querySelector('.hero h1'), t = h1 ? h1.getBoundingClientRect().top : -1;
       above = t >= 0 && t < innerHeight ? Math.min(extra, Math.max(0, (t - 20) * k)) : extra / 2;
     }
     view.style.setProperty('--view-top', -above + 'px');
     view.style.setProperty('--view-h', vh + 'px');
-    view.style.setProperty('--view-clip', 'inset(' + above + 'px 0px ' + (extra - above) + 'px 0px round 4px 4px 1px 1px)');
+    view.style.setProperty('--view-clip', 'inset(' + above + 'px 0px ' + (extra - above) + 'px 0px round ' + (getComputedStyle(screen).borderRadius || '0px') + ')');
     syncTheme();
   }
   var svhProbe = null;
@@ -112,43 +113,76 @@
   else addEventListener('resize', sizeFrame);
 
   /* ---------- The memoji ----------
-     The figure is a cut-out still of my memoji (384x1192). Once the parts
-     load, the picture switches to a copy with the irises taken out, and a
-     small canvas over the eyes draws each iris inside its eye opening,
-     shifted toward the cursor, plus the eyelids from a real blink.
-     Coordinates are in the figure's pixels; the canvas covers EYEBOX. */
+     Two cut-out stills of my memoji, both 384x1192: holding a laptop, and on
+     a phone-shaped screen holding a phone. Once a figure's parts load, its
+     picture switches to a copy with the irises taken out, and a small canvas
+     over the eyes draws each iris inside its eye opening, shifted toward the
+     cursor, plus the eyelids from a real blink. Coordinates are in the
+     figure's pixels; the canvas covers EYEBOX. Which figure shows follows
+     the same media query as the CSS and the <picture> in the page. */
   var FIG_W = 384, FIG_H = 1192;
-  var EYEBOX = [130, 126, 120, 40]; // x, y, w, h
-  var EYES = [
-    { open: [[143, 148], [146, 144], [150, 141.5], [155, 140.5], [160, 140.5], [165, 141.5], [169, 143.5], [172, 146.5], [173.5, 148.5], [171, 150.8], [167, 153], [162, 154.6], [156, 155], [150, 154], [146, 152]],
-      sprite: [146, 137], centre: [156.5, 147] },
-    { open: [[203.5, 147], [206, 143], [210, 140], [215, 138.5], [221, 138.3], [227, 139.5], [232, 141.5], [236, 144.5], [238, 147], [235, 149.7], [230, 151.6], [224, 152.7], [218, 153], [212, 152.5], [207, 150.5]],
-      sprite: [208, 135], centre: [217.6, 145.3] }
-  ];
-  EYES.forEach(function (e) {
-    var xs = e.open.map(function (p) { return p[0]; }), ys = e.open.map(function (p) { return p[1]; });
-    e.box = [Math.min.apply(null, xs), Math.min.apply(null, ys), Math.max.apply(null, xs), Math.max.apply(null, ys)];
+  var FIGS = {
+    laptop: {
+      dir: 'assets/memoji/', half: 'blink38', shut: 'blink40', face: [187, 146],
+      EYEBOX: [130, 126, 120, 40], // x, y, w, h
+      EYES: [
+        { open: [[143, 148], [146, 144], [150, 141.5], [155, 140.5], [160, 140.5], [165, 141.5], [169, 143.5], [172, 146.5], [173.5, 148.5], [171, 150.8], [167, 153], [162, 154.6], [156, 155], [150, 154], [146, 152]],
+          sprite: [146, 137], centre: [156.5, 147] },
+        { open: [[203.5, 147], [206, 143], [210, 140], [215, 138.5], [221, 138.3], [227, 139.5], [232, 141.5], [236, 144.5], [238, 147], [235, 149.7], [230, 151.6], [224, 152.7], [218, 153], [212, 152.5], [207, 150.5]],
+          sprite: [208, 135], centre: [217.6, 145.3] }
+      ],
+      BLINK_AT: [[138, 134], [198, 132]]
+    },
+    phone: {
+      dir: 'assets/memoji/phone/', half: 'blink59', shut: 'blink61', face: [179, 166],
+      EYEBOX: [121, 146, 120, 40],
+      EYES: [
+        { open: [[131, 166.5], [132.5, 163.5], [135, 161.8], [139, 160.6], [144, 160.2], [149, 160.3], [154, 161], [158, 162.3], [161, 164.5], [162.5, 167], [161, 169.5], [158, 172], [153, 174.3], [147, 175], [141, 174.3], [136, 172.5], [132.5, 169.5]],
+          sprite: [136, 155], centre: [147, 166.5] },
+        { open: [[198.7, 166], [200, 162.5], [203, 159.8], [207, 158.3], [212, 157.8], [217, 157.8], [222, 158.6], [226, 160.2], [229, 163], [230.2, 166], [229, 169], [226, 171.3], [221, 172.6], [215, 173.4], [209, 173.2], [204, 171.8], [200.5, 169.2]],
+          sprite: [202, 155], centre: [211.5, 165] }
+      ],
+      BLINK_AT: [[126, 154], [193, 151]]
+    }
+  };
+  Object.keys(FIGS).forEach(function (n) {
+    FIGS[n].name = n;
+    FIGS[n].EYES.forEach(function (e) {
+      var xs = e.open.map(function (p) { return p[0]; }), ys = e.open.map(function (p) { return p[1]; });
+      e.box = [Math.min.apply(null, xs), Math.min.apply(null, ys), Math.max.apply(null, xs), Math.max.apply(null, ys)];
+    });
   });
-  var BLINK_AT = [[138, 134], [198, 132]];
-  var figImg = me.querySelector('img');
+  var phoneMq = matchMedia('(max-width: 760px), (max-aspect-ratio: 4/5)');
+  var fig = phoneMq.matches ? FIGS.phone : FIGS.laptop;
+  var figImg = me.querySelector('img'), phoneSource = me.querySelector('source');
   var ctx = canvas.getContext('2d');
-  var parts = null;
+  var parts = null, partsFor = {};
   function loadParts() {
-    if (parts || !ctx || reduce) return; // reduced motion: the still, eyes as rendered
-    parts = {};
-    var names = { figure: 'figure.webp', iris0: 'iris0.png', iris1: 'iris1.png', half0: 'blink38_0.png', half1: 'blink38_1.png', shut0: 'blink40_0.png', shut1: 'blink40_1.png' };
-    var keys = Object.keys(names), left = keys.length;
+    if (!ctx || reduce) return; // reduced motion: the still, eyes as rendered
+    var f = fig;
+    if (partsFor[f.name]) { parts = partsFor[f.name]; return; }
+    parts = partsFor[f.name] = {};
+    var names = { figure: 'figure.webp', iris0: 'iris0.png', iris1: 'iris1.png', half0: f.half + '_0.png', half1: f.half + '_1.png', shut0: f.shut + '_0.png', shut1: f.shut + '_1.png' };
+    var keys = Object.keys(names), left = keys.length, set = parts;
     keys.forEach(function (k) {
       var im = new Image();
       im.onload = function () {
         if (--left) return;
-        parts.ready = true;
-        figImg.src = parts.figure.src; // already loaded, so no flash; the canvas draws the irises from now on
+        set.ready = true;
+        // already loaded, so no flash; the canvas draws the irises from now on
+        if (f.name === 'phone') { if (phoneSource) phoneSource.srcset = set.figure.src; }
+        else figImg.src = set.figure.src;
       };
-      im.src = 'assets/memoji/' + names[k];
-      parts[k] = im;
+      im.src = f.dir + names[k];
+      set[k] = im;
     });
   }
+  function onFigChange() { // a tablet turned, or a window resized past the line
+    fig = phoneMq.matches ? FIGS.phone : FIGS.laptop;
+    parts = null;
+    if (shown) loadParts();
+  }
+  if (phoneMq.addEventListener) phoneMq.addEventListener('change', onFigChange); else if (phoneMq.addListener) phoneMq.addListener(onFigChange);
 
   /* ---------- Where he looks ----------
      At the cursor; when it comes near his face, the other way. On a phone
@@ -176,8 +210,9 @@
   }
 
   function draw(now) {
+    var EYES = fig.EYES;
     var r = me.getBoundingClientRect(), k = r.width / FIG_W;
-    var fx = r.left + 187 * k, fy = r.top + 146 * k; // between the eyes
+    var fx = r.left + fig.face[0] * k, fy = r.top + fig.face[1] * k; // between the eyes
     var tx = fx, ty = fy;
     if (hasPointer) {
       tx = px; ty = py;
@@ -191,6 +226,7 @@
       g[1] += (MAXY * dy / d - g[1]) * 0.25;
     });
 
+    var EYEBOX = fig.EYEBOX, BLINK_AT = fig.BLINK_AT;
     var s = canvas.width / EYEBOX[2];
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, canvas.width, canvas.height);

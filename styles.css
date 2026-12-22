@@ -527,9 +527,10 @@ html.desk-on .desk { position: fixed; inset: 0; z-index: 300; display: grid; pla
 .desk-stage::before { content: ""; position: absolute; left: -12%; right: -12%; bottom: -1.2%; height: 3.5%; border-radius: 50%; background: radial-gradient(closest-side, rgba(0, 0, 0, 0.5), transparent); transition: opacity 0.3s; }
 :root[data-theme="light"] .desk-stage::before { background: radial-gradient(closest-side, rgba(20, 30, 60, 0.28), transparent); }
 .fig { position: absolute; inset: 0; }
-.fig > img { position: absolute; inset: 0; width: 100%; height: 100%; transition: opacity 0.35s; }
+.fig > picture { position: absolute; inset: 0; }
+.fig > picture > img, .fig > img { position: absolute; inset: 0; width: 100%; height: 100%; transition: opacity 0.35s; }
 .fig .eyes { position: absolute; left: 33.854%; top: 10.570%; width: 31.25%; height: 3.356%; pointer-events: none; transition: opacity 0.35s; }
-.desk.opening .fig > img, .desk.opening .fig .eyes, .desk.opening .desk-stage::before { opacity: 0; }
+.desk.opening .fig > img, .desk.opening .fig > picture > img, .desk.opening .fig .eyes, .desk.opening .desk-stage::before { opacity: 0; }
 
 /* The laptop in the picture: a clickable area over it, with the live site on its display. */
 .laptop { position: absolute; left: 17.19%; top: 31.38%; width: 65.36%; height: 14.43%; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; border-radius: 6px; -webkit-tap-highlight-color: transparent; }
@@ -582,3 +583,14 @@ img.skel { color: transparent; border-radius: 10px; background: linear-gradient(
    flip at once while borders, shadows and buttons fade, and the blurred glass cards
    in the projects rail redraw over a half-switched page. */
 html.theme-switching *, html.theme-switching *::before, html.theme-switching *::after { transition: none !important; }
+
+/* On a phone (and a tall, narrow window) he holds a phone instead of a laptop:
+   the same 384x1192 figure size, so only the parts placed on it move. */
+.on-phone { display: none; }
+@media (max-width: 760px), (max-aspect-ratio: 4/5) {
+  .on-laptop { display: none; }
+  .on-phone { display: inline; }
+  .fig .eyes { left: 31.510%; top: 12.248%; }
+  .laptop { left: 33.411%; top: 27.752%; width: 38.385%; height: 24.362%; border-radius: calc(var(--h) * 0.018); }
+  .screen { left: 4.071%; top: 2.066%; width: 91.859%; height: 95.868%; border-radius: calc(var(--h) * 0.013423); }
+}

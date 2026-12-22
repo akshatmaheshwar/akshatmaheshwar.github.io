@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&display=swap">
   <link rel="icon" type="image/png" sizes="64x64" href="assets/favicon-64.png">
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
-  <link rel="stylesheet" href="styles.css?v=20261222n">
+  <link rel="stylesheet" href="styles.css?v=20261222o">
   <script>
     /* Before first paint: apply the saved theme, and decide whether the desk
        intro shows. It doesn't for the copy inside the laptop (?preview) or a
@@ -33,7 +33,7 @@
     <div class="desk-inner">
       <div class="desk-stage" id="desk-stage">
         <div class="fig" id="me">
-          <img src="assets/memoji/still.webp" width="384" height="1192" alt="">
+          <picture><source media="(max-width: 760px), (max-aspect-ratio: 4/5)" srcset="assets/memoji/phone/still.webp"><img src="assets/memoji/still.webp" width="384" height="1192" alt=""></picture>
           <canvas class="eyes" width="480" height="160" aria-hidden="true"></canvas>
           <button class="laptop" id="laptop" type="button" aria-label="Open my portfolio">
             <span class="screen">
@@ -45,10 +45,10 @@
       </div>
       <div class="desk-copy">
         <div class="desk-text">
-          <h2 class="desk-title" id="desk-title">Hi, I'm Akshat. <span class="grad">Want to see my laptop?</span></h2>
+          <h2 class="desk-title" id="desk-title">Hi, I'm Akshat. <span class="grad">Want to see my <span class="on-laptop">laptop</span><span class="on-phone">phone</span>?</span></h2>
           <p class="desk-sub">My portfolio is on the screen. Step inside to look around.</p>
         </div>
-        <p class="desk-tip"><span class="tip-mouse">Click the laptop or press <kbd>Enter</kbd></span><span class="tip-touch">Tap the laptop to open it</span></p>
+        <p class="desk-tip"><span class="tip-mouse">Click the <span class="on-laptop">laptop</span><span class="on-phone">phone</span> or press <kbd>Enter</kbd></span><span class="tip-touch">Tap the <span class="on-laptop">laptop</span><span class="on-phone">phone</span> to open it</span></p>
       </div>
     </div>
   </div>
@@ -428,7 +428,7 @@
 
   <footer class="footer"><div class="container"><span>© <span id="year"></span> Akshat Saravanan</span><a href="#top">Back to top ↑</a><button type="button" class="dnc" id="dnc">Do not click</button></div></footer>
 
-  <script src="desk.js?v=20261222n" onerror="document.documentElement.classList.remove('desk-on');var d=document.getElementById('desk');d&&d.remove()"></script>
-  <script src="script.js?v=20261222n"></script>
+  <script src="desk.js?v=20261222o" onerror="document.documentElement.classList.remove('desk-on');var d=document.getElementById('desk');d&&d.remove()"></script>
+  <script src="script.js?v=20261222o"></script>
 </body>
 </html>
