@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&display=swap">
   <link rel="icon" type="image/png" sizes="64x64" href="assets/favicon-64.png">
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
-  <link rel="stylesheet" href="styles.css?v=20261222s">
+  <link rel="stylesheet" href="styles.css?v=20261231k">
   <script>
     /* Before first paint: apply the saved theme, and decide whether the desk
        intro shows. It doesn't for the copy inside the laptop (?preview) or a
@@ -23,7 +23,21 @@
         else if (matchMedia('(prefers-color-scheme: light)').matches) d.setAttribute('data-theme', 'light');
       } catch (e) {}
       if (/[?&]preview\b/.test(location.search)) d.classList.add('is-preview');
-      else if (!location.hash || location.hash === '#top') d.classList.add('desk-on');
+      // Not on a reload (or a return to this tab) from inside the portfolio:
+      // its history entry, unlike the desk's, isn't marked { desk } (desk.js).
+      else if ((!location.hash || location.hash === '#top') && !(history.state && !history.state.desk)) d.classList.add('desk-on');
+    })();
+  </script>
+  <!-- Visitor stats (GoatCounter: free, no cookies). Only on the real site, not
+       from disk or the copy inside the laptop. Dashboard: https://akshatmaheshwar.goatcounter.com -->
+  <script>
+    (function () {
+      if (location.protocol !== 'https:' || /[?&]preview\b/.test(location.search)) return;
+      var s = document.createElement('script');
+      s.async = true;
+      s.src = 'https://gc.zgo.at/count.js';
+      s.setAttribute('data-goatcounter', 'https://akshatmaheshwar.goatcounter.com/count');
+      document.head.appendChild(s);
     })();
   </script>
 </head>
@@ -48,7 +62,7 @@
           <h2 class="desk-title" id="desk-title">Hi, I'm Akshat. <span class="grad">Want to see my <span class="on-laptop">laptop</span><span class="on-phone">phone</span>?</span></h2>
           <p class="desk-sub">My portfolio is on the screen. Step inside to look around.</p>
         </div>
-        <p class="desk-tip"><span class="tip-mouse">Click the <span class="on-laptop">laptop</span><span class="on-phone">phone</span> or press <kbd>Enter</kbd></span><span class="tip-touch">Tap the <span class="on-laptop">laptop</span><span class="on-phone">phone</span> to open it</span></p>
+        <p class="desk-tip"><span class="tip-mouse">Click the <span class="on-laptop">laptop</span><span class="on-phone">phone</span> or press <kbd>Space</kbd> / <kbd>Enter</kbd></span><span class="tip-touch">Tap the <span class="on-laptop">laptop</span><span class="on-phone">phone</span> to open it &middot; pinch to come back</span></p>
       </div>
     </div>
   </div>
@@ -58,7 +72,7 @@
   <div class="cursor-glow" id="cursor-glow" aria-hidden="true"></div>
 
   <header class="nav" id="nav">
-    <a class="logo" href="#top" aria-label="Akshat Saravanan, back to top"><img src="assets/logo.png" width="38" height="38" alt=""><span class="logo-text">AS<span>.</span></span></a>
+    <a class="logo" href="./" aria-label="Akshat Saravanan, home"><img src="assets/logo.png" width="38" height="38" alt=""><span class="logo-text">AS<span>.</span></span></a>
     <nav aria-label="Sections" id="site-nav">
       <a href="#work">Work</a>
       <a href="#experience">Experience</a>
@@ -428,7 +442,7 @@
 
   <footer class="footer"><div class="container"><span>© <span id="year"></span> Akshat Saravanan</span><a href="#top">Back to top ↑</a><button type="button" class="dnc" id="dnc">Do not click</button></div></footer>
 
-  <script src="desk.js?v=20261222s" onerror="document.documentElement.classList.remove('desk-on');var d=document.getElementById('desk');d&&d.remove()"></script>
-  <script src="script.js?v=20261222s"></script>
+  <script src="desk.js?v=20261231k" onerror="document.documentElement.classList.remove('desk-on');var d=document.getElementById('desk');d&&d.remove()"></script>
+  <script src="script.js?v=20261231k"></script>
 </body>
 </html>

@@ -455,9 +455,11 @@
     return t;
   }
 
-  function hide(fast) {
+  function hide(fast, fromHistory) {
     if (!shown || busy) return;
     busy = true;
+    // going in is a step in the history, so Back comes out to the desk again
+    if (!fromHistory) try { history.pushState({ portfolio: 1 }, ''); } catch (e) {}
     var cs = getComputedStyle(me), sc = cs.scale, tr = cs.translate; // his pose, before the breathing stops
     desk.classList.add('opening');
     function done() {
@@ -514,10 +516,84 @@
 
   laptop.addEventListener('click', function () { hide(false); });
   addEventListener('keydown', function (e) {
-    if (!shown) return;
-    if (e.key === 'Escape') hide(true);
-    // Enter opens it from anywhere; on the laptop its own click handles it.
-    else if (e.key === 'Enter' && !(e.target && e.target.closest && e.target.closest('button, a'))) hide(false);
+    if (!shown) { // inside the portfolio, Escape goes back out to the desk
+      if (e.key === 'Escape' && !e.defaultPrevented && !e.repeat &&
+          !(e.target && e.target.closest && e.target.closest('input, textarea, select, [contenteditable]'))) backToDesk();
+      return;
+    }
+    // Enter or Space opens it from anywhere; on the laptop its own click handles it.
+    // (Escape does nothing here: it only ever takes you back to the desk.)
+    if ((e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar') && !e.repeat &&
+             !(e.target && e.target.closest && e.target.closest('button, a, input, textarea, select'))) {
+      e.preventDefault(); // no page scroll under the desk
+      hide(false);
+    }
+  });
+
+  function backToDesk() {
+    if (shown || busy) return;
+    // Straight back from going in: the same as the Back button (popstate shows the desk).
+    if (history.state && history.state.portfolio) { history.back(); return; }
+    // Else (after following links to sections) the desk is a new step.
+    try { history.pushState({ desk: 1 }, '', location.pathname + location.search); } catch (e) {}
+    show();
+  }
+
+  /* ---------- Back and Forward ----------
+     The desk's history entry is marked { desk }, going in pushes { portfolio }.
+     Back to a desk entry shows the desk; leaving one (Forward, or Back past
+     one the logo added) goes in. Links to sections (#work) are entries of
+     their own with no state, and stay plain scrolling. */
+  if (shown) try { history.replaceState({ desk: 1 }, ''); } catch (e) {}
+  // The browser would put each entry back at its own scroll, and the desk's is
+  // the top: Back would scroll the page away under it, and the way in would
+  // then start at the top. So scrolling is ours: the page stays where it is
+  // between the desk and the page, and each page entry keeps its own spot
+  // (in its state) for Back and Forward between sections.
+  try { history.scrollRestoration = 'manual'; } catch (e) {}
+  // Reloaded inside the page: back to the spot it was at (again once
+  // everything has loaded, in case the page grew under it).
+  var startY = !shown && history.state && typeof history.state.y === 'number' ? history.state.y : null;
+  if (startY !== null) {
+    var toStart = function () { if (Math.abs(scrollY - startY) > 2) window.scrollTo({ top: startY, left: 0, behavior: 'instant' }); };
+    toStart();
+    if (document.readyState !== 'complete') addEventListener('load', function () { if (Math.abs(scrollY - startY) < 400 || !scrollY) toStart(); });
+  }
+  var saveTimer = 0;
+  function saveScroll() {
+    clearTimeout(saveTimer);
+    if (shown) return; // the page under the desk doesn't move
+    var st = history.state || {};
+    if (st.desk || st.y === Math.round(scrollY)) return;
+    var n = {}; for (var k in st) n[k] = st[k];
+    n.y = Math.round(scrollY);
+    try { history.replaceState(n, ''); } catch (e) {}
+  }
+  addEventListener('scroll', function () { clearTimeout(saveTimer); saveTimer = setTimeout(saveScroll, 120); }, { passive: true });
+  addEventListener('pagehide', saveScroll);
+  addEventListener('click', function (e) { // the spot a link to a section leaves from
+    var a = e.target && e.target.closest && e.target.closest('a[href^="#"]');
+    if (a && !shown) saveScroll();
+  }, true);
+  addEventListener('popstate', function (e) {
+    var desk = !!(e.state && e.state.desk);
+    if (desk) {
+      if (!shown && !busy) show();
+      return;
+    }
+    var y = e.state && typeof e.state.y === 'number' ? e.state.y : null;
+    if (shown) {
+      if (busy) return;
+      if (y !== null && Math.abs(y - scrollY) > 2) { // (normally it's already there)
+        window.scrollTo({ top: y, left: 0, behavior: 'instant' });
+        syncTheme(y);
+      }
+      hide(false, true);
+    } else if (y !== null) window.scrollTo({ top: y, left: 0, behavior: 'instant' });
+    else if (location.hash) { // a section entry not yet scrolled in: to the section
+      var t = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+      if (t) t.scrollIntoView({ behavior: 'instant' });
+    }
   });
 
   // The logo takes you back to the desk.
@@ -525,9 +601,115 @@
   if (logo) logo.addEventListener('click', function (e) {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button) return;
     e.preventDefault();
-    if (location.hash) history.replaceState(null, '', location.pathname + location.search);
-    show();
+    backToDesk();
   });
+
+  /* ---------- Zooming out of the page takes you back to the desk ----------
+     A pinch out on a trackpad arrives as a wheel event with ctrlKey held
+     (Safari on a Mac sends gesture events instead); on a touch screen it's
+     two fingers coming together. Small amounts add up over one gesture. */
+  var pinchOut = 0, pinchTimer = 0, zoomedAt = 0, landedAt = 0;
+  // how far zooming out has gone without the zoom changing (it changes the
+  // window's size in page pixels, so a resize clears it)
+  var stuckPx = 0;
+  addEventListener('resize', function () { stuckPx = 0; });
+  function pinched(amount) {
+    pinchOut = Math.max(0, pinchOut + amount);
+    clearTimeout(pinchTimer);
+    pinchTimer = setTimeout(function () { pinchOut = 0; }, 250);
+    if (pinchOut > 1) { pinchOut = 0; landedAt = performance.now(); backToDesk(); }
+  }
+  // The browser's own zoom: devicePixelRatio over its value at 100%. 100% is
+  // when the window is as wide outside as in (give or take its frame).
+  var pinchIn = 0, pinchInTimer = 0;
+  function overLaptop(x, y) {
+    var el = document.elementFromPoint(x, y);
+    return !!(el && el.closest && el.closest('#laptop'));
+  }
+  var baseDpr = 0;
+  function browserZoom() {
+    var r = outerWidth && innerWidth ? outerWidth / innerWidth : 1;
+    if (r > 0.97 && r < 1.04) baseDpr = devicePixelRatio;
+    return baseDpr ? devicePixelRatio / baseDpr : r;
+  }
+  browserZoom();
+  addEventListener('wheel', function (e) {
+    if (!e.ctrlKey) return;
+    var now = performance.now();
+    // the rest of the pinch that brought the desk back doesn't zoom the desk
+    if (busy || (shown && now - landedAt < 700)) { e.preventDefault(); return; }
+    if (shown) {
+      // On the desk, zooming in over the laptop opens it; anywhere else it's the browser's zoom.
+      if (e.deltaY < 0 && overLaptop(e.clientX, e.clientY)) {
+        e.preventDefault();
+        var inPx = -e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1);
+        pinchIn += inPx / 60;
+        clearTimeout(pinchInTimer);
+        pinchInTimer = setTimeout(function () { pinchIn = 0; }, 250);
+        if (pinchIn > 1) { pinchIn = 0; hide(false); }
+      }
+      return;
+    }
+    if (e.deltaY <= 0) { pinchOut = 0; stuckPx = 0; return; } // zooming in is the browser's
+    // The browser zooms out as usual, as far as it goes. Only from there does
+    // zooming out again go back to the desk, and only after a pause, so one
+    // long zoom out stops there rather than running on through.
+    //  - A trackpad pinch (small steps) magnifies the page, and can't make it
+    //    smaller than it is: it goes as far as when it's not magnified.
+    //  - Ctrl + the mouse wheel (big steps) is the browser's zoom, down to its
+    //    smallest: 25% in Chrome and Edge, 30% in Firefox, or wherever zooming
+    //    out stops changing anything.
+    var px = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1);
+    var vv = window.visualViewport;
+    var pinch = e.deltaMode === 0 && (Math.abs(e.deltaY) < 50 || e.deltaY % 1 !== 0);
+    if (vv && vv.scale > 1.01) { zoomedAt = now; pinchOut = 0; return; } // magnified: the browser's
+    if (!pinch && browserZoom() > 0.31 && stuckPx < 600) { stuckPx += px; zoomedAt = now; pinchOut = 0; return; }
+    e.preventDefault();
+    if (now - zoomedAt < 400) { zoomedAt = now; return; }
+    pinched(px / 60); // about 60px of pinch out
+  }, { passive: false });
+  // Safari on a Mac: only take over the pinch where it means something (over
+  // the laptop on the desk; the page at 100%), else it's Safari's own zoom.
+  var gScale = 1, gOurs = false;
+  addEventListener('gesturestart', function (e) {
+    gScale = 1;
+    gOurs = !busy && (shown ? overLaptop(e.clientX, e.clientY) : browserZoom() <= 1.04); // (Safari's pinch can't zoom out past 100%)
+    if (busy) e.preventDefault();
+  });
+  addEventListener('gesturechange', function (e) {
+    if (busy) { e.preventDefault(); return; }
+    // ours only in our direction: in, on the laptop; out, from the page at 100%
+    if (!gOurs || (shown ? e.scale < 1 : e.scale > 1)) return;
+    e.preventDefault();
+    if (shown) { if (e.scale > 1.25 && gScale <= 1.25) hide(false); }
+    else if (e.scale < 0.8 && gScale >= 0.8) backToDesk();
+    gScale = e.scale;
+  });
+  var touchGap = 0;
+  function gap(t) { return Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY); }
+  var spreadGap = 0;
+  addEventListener('touchstart', function (e) {
+    spreadGap = 0;
+    if (shown && !busy && e.touches.length === 2) {
+      var t = e.touches, mx = (t[0].clientX + t[1].clientX) / 2, my = (t[0].clientY + t[1].clientY) / 2;
+      if (overLaptop(mx, my)) spreadGap = gap(t);
+    }
+  }, { passive: true });
+  addEventListener('touchmove', function (e) {
+    // spreading two fingers on the laptop (or phone) on the desk opens it
+    if (!spreadGap || e.touches.length !== 2) return;
+    if (gap(e.touches) > spreadGap * 1.35) { spreadGap = 0; hide(false); }
+  }, { passive: true });
+  addEventListener('touchstart', function (e) {
+    // only from the page at its normal size: pinching back out of a zoom-in is just that
+    var vv = window.visualViewport;
+    touchGap = e.touches.length === 2 && !shown && !busy && (!vv || vv.scale < 1.02) ? gap(e.touches) : 0;
+  }, { passive: true });
+  addEventListener('touchmove', function (e) {
+    if (!touchGap || e.touches.length !== 2) return;
+    if (gap(e.touches) < touchGap * 0.7) { touchGap = 0; backToDesk(); }
+  }, { passive: true });
+  addEventListener('touchend', function (e) { if (e.touches.length < 2) touchGap = 0; }, { passive: true });
 
   if (shown) {
     setInert(true);

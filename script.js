@@ -30,7 +30,10 @@
     }
     btn.addEventListener('click', function () { setOpen(!header.classList.contains('open')); });
     $$('.nav nav a').forEach(function (a) { a.addEventListener('click', function () { setOpen(false); }); });
-    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') setOpen(false); });
+    document.addEventListener('keydown', function (e) {
+      // Escape closes the menu first (and only that: desk.js leaves it be)
+      if (e.key === 'Escape' && header.classList.contains('open')) { e.preventDefault(); setOpen(false); }
+    });
     document.addEventListener('click', function (e) { if (!header.contains(e.target)) setOpen(false); });
     window.addEventListener('resize', function () { if (window.innerWidth > 720) setOpen(false); });
   })();
@@ -476,9 +479,10 @@
       document.removeEventListener('keydown', onKey);
       done && done();
     }
-    function onKey(e) { if (e.key === 'Escape') finish(); }
+    // Escape does nothing while it plays (not even take you back to the desk).
+    function onKey(e) { if (e.key === 'Escape') e.preventDefault(); }
     document.addEventListener('keydown', onKey);
-    // Clicking the terminal or the erase warning does nothing; it plays through (Esc still closes it).
+    // Clicking the terminal or the erase warning does nothing; it plays through.
     wrap.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); });
 
     var START = reduce ? 0 : 1500, OPEN = reduce ? 0 : 450;
